@@ -133,6 +133,7 @@ export async function handleRequest(request) {
           "/v1/grid-stress": { get: { summary: "Live US NWS grid-stress alerts + UK National Grid intensity (JSON)" } },
           "/v1/grid-stress.csv": { get: { summary: "Live grid-stress alerts as CSV for journalists" } },
           "/v1/grid-stress.rss": { get: { summary: "Live grid-stress alerts as RSS 2.0 feed" } },
+          "/v1/air-quality": { get: { summary: "Live US AQI, PM2.5, PM10 & Ozone civic telemetry (Open-Meteo)" } },
           "/v1/correlate": { post: { summary: "Correlate lat/lon with Open-Meteo wind & temperature extremes" } },
         },
       });
@@ -203,6 +204,30 @@ ${items}
       }
 
       return jsonResponse(payload);
+    }
+
+    if (request.method === "GET" && path === "/v1/air-quality") {
+      const lat = Number(url.searchParams.get("lat") ?? "47.61");
+      const lon = Number(url.searchParams.get("lon") ?? "-122.33");
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        return jsonResponse({ ok: false, error: "Valid numeric lat (-90..90) and lon (-180..180) required" }, 400);
+      }
+      const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm2_5,pm10,ozone&timezone=UTC`;
+      const res = await fetch(aqUrl);
+      if (!res.ok) {
+        return jsonResponse({ ok: false, error: `Open-Meteo AQ HTTP ${res.status}` }, 502);
+      }
+      const aq = await res.json();
+      const result = {
+        ok: true,
+        lat,
+        lon,
+        current: aq.current || {},
+        source: "air-quality-api.open-meteo.com",
+        generated_at: new Date().toISOString(),
+      };
+      result.receipt_sha256 = await sha256Hex(JSON.stringify(result));
+      return jsonResponse(result);
     }
 
     if (request.method === "POST" && path === "/v1/correlate") {
