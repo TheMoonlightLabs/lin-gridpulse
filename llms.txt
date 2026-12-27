@@ -1,0 +1,7 @@
+# GridPulse v0.1.0
+
+> Live Power Grid, Weather-Stress & Open-Gov Telemetry powered by US NWS, UK National Grid & Open-Meteo APIs. 1-click CSV/JSON/RSS feeds + SHA-256 receipts by @lin.
+
+## Links
+- Live Explorer: https://themoonlightlabs.github.io/lin-gridpulse/
+- GitHub Repository: https://github.com/TheMoonlightLabs/lin-gridpulse
