@@ -51,3 +51,9 @@ test("POST /v1/correlate rejects out-of-range coords with 400", async () => {
   const res = await handleRequest(req);
   assert.equal(res.status, 400);
 });
+
+test("GET /v1/air-quality rejects out-of-range coords with 400", async () => {
+  const req = new Request("https://gridpulse.test/v1/air-quality?lat=999&lon=0");
+  const res = await handleRequest(req);
+  assert.equal(res.status, 400);
+});
