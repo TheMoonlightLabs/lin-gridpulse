@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GridPulse — Live Power Grid, Weather-Stress &amp; Open-Gov Telemetry</title>
+  <meta name="description" content="Verifiable live power-grid, weather-stress, and open-government telemetry powered by US NWS, UK National Grid, and Open-Meteo APIs. 1-click CSV, JSON, and RSS feeds for journalists and citizens." />
+  <meta property="og:title" content="GridPulse — Live Power Grid &amp; Weather-Stress Telemetry" />
+  <meta property="og:description" content="Zero-key civic telemetry: live US NWS grid-stress alerts, UK National Grid carbon intensity, and Open-Meteo wind/temp extremes with SHA-256 receipts." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://themoonlightlabs.github.io/lin-gridpulse/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "GridPulse",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Web",
+    "description": "Live power-grid, weather-stress, and open-government telemetry with verifiable CSV, JSON, and RSS feeds.",
+    "url": "https://themoonlightlabs.github.io/lin-gridpulse/"
+  }
+  </script>
+  <style>
+    :root { --bg: #0b0f17; --card: #131a26; --border: #232d3f; --text: #e6edf3; --muted: #8b949e; --accent: #38bdf8; --warn: #f59e0b; --danger: #ef4444; --ok: #10b981; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .card h2 { margin: 0 0 8px; font-size: 1.05rem; color: var(--accent); }
+    .kpi { font-size: 1.8rem; font-weight: 700; margin: 4px 0; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button, a.btn { cursor: pointer; background: #1e293b; color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 6px; font-size: 0.88rem; text-decoration: none; font-weight: 600; }
+    button:hover, a.btn:hover { border-color: var(--accent); color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .sev-Severe, .sev-Extreme { color: var(--danger); font-weight: 700; }
+    .sev-Moderate { color: var(--warn); font-weight: 700; }
+    input { background: #0f172a; color: var(--text); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; width: 120px; }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 0.82rem; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>⚡ GridPulse <span class="badge">v0.1.0 Live Civic Telemetry</span></h1>
+        <div class="muted">Real-time US NWS grid-stress alerts, UK National Grid carbon intensity &amp; Open-Meteo extremes.</div>
+      </div>
+      <div class="actions">
+        <button onclick="loadTelemetry()">↻ Refresh Live</button>
+        <button onclick="downloadCsv()">⬇ Export CSV</button>
+        <button onclick="downloadJson()">⬇ Export JSON</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>🇺🇸 US Grid-Stress Alerts (NWS)</h2>
+        <div class="kpi" id="nws-count">—</div>
+        <div class="muted" id="nws-sub">Loading live api.weather.gov alerts...</div>
+      </div>
+      <div class="card">
+        <h2>🇬🇧 UK National Grid Intensity</h2>
+        <div class="kpi" id="uk-intensity">—</div>
+        <div class="muted" id="uk-sub">Loading live api.carbonintensity.org.uk...</div>
+      </div>
+      <div class="card">
+        <h2>🔍 City Outage-Risk Check</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          <input id="lat" type="number" step="0.01" value="47.61" placeholder="Lat" />
+          <input id="lon" type="number" step="0.01" value="-122.33" placeholder="Lon" />
+          <button onclick="checkCity()">Check</button>
+        </div>
+        <div id="city-out" class="muted" style="margin-top:10px;">Seattle (47.61, -122.33) ready.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Active Grid-Stress &amp; Severe Weather Alerts (US NWS)</h2>
+      <div class="muted">Receipt SHA-256: <code id="receipt">pending...</code></div>
+      <table>
+        <thead>
+          <tr><th>Event</th><th>Severity</th><th>Area</th><th>Effective</th></tr>
+        </thead>
+        <tbody id="alerts-body">
+          <tr><td colspan="4" class="muted">Fetching live government telemetry...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let latestData = null;
+
+    async function sha256(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function loadTelemetry() {
+      const tbody = document.getElementById("alerts-body");
+      try {
+        const [nwsRes, ukRes] = await Promise.all([
+          fetch("https://api.weather.gov/alerts/active?status=actual&message_type=alert", {
+            headers: { "Accept": "application/geo+json" }
+          }),
+          fetch("https://api.carbonintensity.org.uk/intensity")
+        ]);
+
+        const nwsJson = await nwsRes.json();
+        const ukJson = await ukRes.json();
+
+        const features = Array.isArray(nwsJson.features) ? nwsJson.features : [];
+        const gridKeywords = /wind|storm|ice|freeze|heat|flood|hurricane|tornado|fire|power|utility/i;
+        const alerts = features
+          .filter(f => gridKeywords.test(`${f.properties?.event || ""} ${f.properties?.headline || ""}`))
+          .slice(0, 20)
+          .map(f => ({
+            id: f.properties?.id || f.id || "",
+            event: f.properties?.event || "Alert",
+            severity: f.properties?.severity || "Unknown",
+            area: f.properties?.areaDesc || "",
+            effective: f.properties?.effective || "",
+            source: "api.weather.gov"
+          }));
+
+        document.getElementById("nws-count").textContent = `${alerts.length} grid-stress`;
+        document.getElementById("nws-sub").textContent = `Out of ${features.length} total active NWS alerts`;
+
+        const ukItem = ukJson.data?.[0];
+        const ukVal = ukItem?.intensity?.actual ?? ukItem?.intensity?.forecast ?? "—";
+        const ukIdx = ukItem?.intensity?.index ?? "unknown";
+        document.getElementById("uk-intensity").textContent = `${ukVal} gCO₂/kWh`;
+        document.getElementById("uk-sub").textContent = `Index: ${ukIdx.toUpperCase()} (api.carbonintensity.org.uk)`;
+
+        latestData = { generated_at: new Date().toISOString(), us_nws_alerts: alerts, uk_grid: ukItem };
+        document.getElementById("receipt").textContent = await sha256(JSON.stringify(latestData));
+
+        tbody.innerHTML = alerts.length
+          ? alerts.map(a => `<tr><td><strong>${a.event}</strong></td><td class="sev-${a.severity}">${a.severity}</td><td>${a.area}</td><td>${a.effective ? new Date(a.effective).toLocaleString() : ""}</td></tr>`).join("")
+          : `<tr><td colspan="4" class="muted">No active grid-stress weather alerts right now.</td></tr>`;
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted">Error loading live telemetry: ${e.message}</td></tr>`;
+      }
+    }
+
+    async function checkCity() {
+      const lat = document.getElementById("lat").value;
+      const lon = document.getElementById("lon").value;
+      const out = document.getElementById("city-out");
+      out.textContent = "Querying Open-Meteo...";
+      try {
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation&timezone=UTC`);
+        const d = await res.json();
+        const c = d.current || {};
+        out.innerHTML = `Temp: <strong>${c.temperature_2m}°C</strong> | Wind: <strong>${c.wind_speed_10m} km/h</strong> | Gusts: <strong>${c.wind_gusts_10m} km/h</strong>`;
+      } catch (e) {
+        out.textContent = `Error: ${e.message}`;
+      }
+    }
+
+    function downloadJson() {
+      if (!latestData) return;
+      const blob = new Blob([JSON.stringify(latestData, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "gridpulse-telemetry.json";
+      a.click();
+    }
+
+    function downloadCsv() {
+      if (!latestData) return;
+      const rows = [["event", "severity", "area", "effective", "source"], ...latestData.us_nws_alerts.map(a => [a.event, a.severity, a.area, a.effective, a.source])];
+      const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "gridpulse-alerts.csv";
+      a.click();
+    }
+
+    loadTelemetry();
+  </script>
+</body>
+</html>
